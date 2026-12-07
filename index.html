@@ -490,64 +490,53 @@
           this.engineGain.gain.setTargetAtTime(0.055 + speedRatio * 0.055 + (boosting ? 0.025 : 0), now, 0.08);
         }
   playGunshot(weaponKey, dist = 0) {
-    if (!this.ctx || dist > 260) return;
-    const distRatio = Math.min(1, dist / 260);
-    const gainScale = Math.max(0.04, 1 - distRatio);
+    if (!this.ctx || dist > 280) return;
+    const distRatio = Math.min(1, dist / 280);
+    const gainScale = Math.max(0.03, Math.pow(1 - distRatio, 1.4));
     const now = this.ctx.currentTime;
 
     const isSniper = weaponKey === 'sniper';
     const isShotgun = weaponKey === 'shotgun';
-    const isHeavy = isSniper || isShotgun || weaponKey === 'lmg';
+    const isLmg = weaponKey === 'lmg';
 
-    // 1. Supersonic muzzle blast (wide noise + distance low-pass roll-off)
-    const blast = this.ctx.createBufferSource();
-    blast.buffer = this.noiseBuffer;
+    // Helper: create a filtered noise burst with random start offset so every shot sounds slightly unique
+    const triggerNoiseBurst = (startTime, duration, filterType, freqStart, freqEnd, qVal, peakGain) => {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const offset = Math.random() * Math.max(0, this.noiseBuffer.duration - duration - 0.05);
 
-    const blastFilter = this.ctx.createBiquadFilter();
-    blastFilter.type = 'lowpass';
-    const startCutoff = (isSniper ? 4200 : (isShotgun ? 3400 : 4800)) * (1 - distRatio * 0.65);
-    blastFilter.frequency.setValueAtTime(Math.max(450, startCutoff), now);
-    blastFilter.frequency.exponentialRampToValueAtTime(isHeavy ? 280 : 420, now + (isSniper ? 0.28 : 0.14));
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(freqStart, startTime);
+      if (freqEnd !== freqStart) {
+        filter.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), startTime + duration);
+      }
+      filter.Q.value = qVal;
 
-    const blastGain = this.ctx.createGain();
-    const dur = isSniper ? 0.36 : (isShotgun ? 0.26 : 0.14);
-    blastGain.gain.setValueAtTime((isHeavy ? 0.55 : 0.36) * gainScale, now);
-    blastGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.001, startTime);
+      gain.gain.linearRampToValueAtTime(peakGain * gainScale, startTime + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
 
-    blast.connect(blastFilter);
-    blastFilter.connect(blastGain);
-    blastGain.connect(this.ctx.destination);
-    blast.start(now);
-    blast.stop(now + dur + 0.02);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start(startTime, offset, duration + 0.02);
+    };
 
-    // 2. Heavy sub-bass chest thump (sine drop instead of buzzy triangle)
-    const punch = this.ctx.createOscillator();
-    const punchGain = this.ctx.createGain();
-    punch.type = 'sine';
-    punch.frequency.setValueAtTime(isSniper ? 135 : (isShotgun ? 150 : 185), now);
-    punch.frequency.exponentialRampToValueAtTime(28, now + (isHeavy ? 0.14 : 0.08));
-    punchGain.gain.setValueAtTime((isHeavy ? 0.5 : 0.34) * gainScale, now);
-    punchGain.gain.exponentialRampToValueAtTime(0.001, now + (isHeavy ? 0.15 : 0.09));
-    punch.connect(punchGain);
-    punchGain.connect(this.ctx.destination);
-    punch.start(now);
-    punch.stop(now + 0.16);
+    // 1. Instant supersonic snap/crack (5-18ms transient)
+    const snapFreq = (isSniper ? 3800 : (isShotgun ? 2600 : 3400)) * (1 - distRatio * 0.55);
+    triggerNoiseBurst(now, isSniper ? 0.025 : 0.015, 'highpass', Math.max(600, snapFreq), 900, 0.8, isSniper ? 0.85 : 0.65);
 
-    // 3. Crisp mechanical bolt / receiver click (close range only)
-    if (dist < 90) {
-      const click = this.ctx.createOscillator();
-      const clickGain = this.ctx.createGain();
-      click.type = 'square';
-      const clickTime = now + (isSniper ? 0.09 : 0.035);
-      click.frequency.setValueAtTime(isSniper ? 1400 : 2100, clickTime);
-      click.frequency.exponentialRampToValueAtTime(600, clickTime + 0.025);
-      clickGain.gain.setValueAtTime(0.08 * gainScale, clickTime);
-      clickGain.gain.exponentialRampToValueAtTime(0.001, clickTime + 0.03);
-      click.connect(clickGain);
-      clickGain.connect(this.ctx.destination);
-      click.start(clickTime);
-      click.stop(clickTime + 0.035);
-    }
+    // 2. Muzzle blast body (heavy low-mid air pressure punch, no sine pitch drop)
+    const bodyDur = isSniper ? 0.14 : (isShotgun ? 0.16 : (isLmg ? 0.09 : 0.075));
+    const bodyFreq = (isSniper ? 950 : (isShotgun ? 780 : 1100)) * (1 - distRatio * 0.6);
+    triggerNoiseBurst(now, bodyDur, 'lowpass', Math.max(220, bodyFreq), 110, 1.1, isShotgun ? 0.95 : 0.8);
+
+    // 3. Outdoor battlefield echo / slapback tail (makes it sound open & real instead of dry)
+    const echoDur = isSniper ? 0.48 : (isShotgun ? 0.36 : 0.22);
+    const echoCutoff = (isSniper ? 1400 : 1100) * (1 - distRatio * 0.65);
+    triggerNoiseBurst(now + 0.018, echoDur, 'bandpass', Math.max(250, echoCutoff), 220, 0.7, isSniper ? 0.32 : 0.2);
   }
 
         playCannon(dist = 0) {
