@@ -58,7 +58,7 @@
   </style>
 </head>
 <body>
-  <canvas id="game-canvas"></canvas>
+   <canvas id="game-canvas"></canvas>
 
   <!-- Screen Overlays -->
   <div id="damage-vignette" class="fixed inset-0 z-10 pointer-events-none"></div>
@@ -489,41 +489,67 @@
           this.engineFilter.frequency.setTargetAtTime((isTank ? 140 : 190) + speedRatio * 260 + (boosting ? 140 : 0), now, 0.06);
           this.engineGain.gain.setTargetAtTime(0.055 + speedRatio * 0.055 + (boosting ? 0.025 : 0), now, 0.08);
         }
-        playGunshot(weaponKey, dist = 0) {
-          if (!this.ctx || dist > 260) return;
-          const gainScale = Math.max(0.04, 1 - dist / 260);
-          const now = this.ctx.currentTime;
+  playGunshot(weaponKey, dist = 0) {
+    if (!this.ctx || dist > 260) return;
+    const distRatio = Math.min(1, dist / 260);
+    const gainScale = Math.max(0.04, 1 - distRatio);
+    const now = this.ctx.currentTime;
 
-          const noise = this.ctx.createBufferSource();
-          noise.buffer = this.noiseBuffer;
-          const filter = this.ctx.createBiquadFilter();
-          filter.type = 'bandpass';
-          filter.frequency.value = weaponKey === 'sniper' ? 760 : (weaponKey === 'shotgun' ? 620 : (weaponKey === 'lmg' ? 920 : (weaponKey === 'smg' ? 1480 : 1120)));
-          filter.Q.value = 0.9;
+    const isSniper = weaponKey === 'sniper';
+    const isShotgun = weaponKey === 'shotgun';
+    const isHeavy = isSniper || isShotgun || weaponKey === 'lmg';
 
-          const nGain = this.ctx.createGain();
-          const dur = weaponKey === 'sniper' ? 0.34 : (weaponKey === 'shotgun' ? 0.28 : 0.16);
-          nGain.gain.setValueAtTime((weaponKey === 'sniper' || weaponKey === 'shotgun' ? 0.45 : 0.3) * gainScale, now);
-          nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    // 1. Supersonic muzzle blast (wide noise + distance low-pass roll-off)
+    const blast = this.ctx.createBufferSource();
+    blast.buffer = this.noiseBuffer;
 
-          noise.connect(filter);
-          filter.connect(nGain);
-          nGain.connect(this.ctx.destination);
-          noise.start(now);
-          noise.stop(now + dur + 0.02);
+    const blastFilter = this.ctx.createBiquadFilter();
+    blastFilter.type = 'lowpass';
+    const startCutoff = (isSniper ? 4200 : (isShotgun ? 3400 : 4800)) * (1 - distRatio * 0.65);
+    blastFilter.frequency.setValueAtTime(Math.max(450, startCutoff), now);
+    blastFilter.frequency.exponentialRampToValueAtTime(isHeavy ? 280 : 420, now + (isSniper ? 0.28 : 0.14));
 
-          const osc = this.ctx.createOscillator();
-          const oGain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(weaponKey === 'sniper' ? 150 : 190, now);
-          osc.frequency.exponentialRampToValueAtTime(38, now + 0.09);
-          oGain.gain.setValueAtTime(0.32 * gainScale, now);
-          oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-          osc.connect(oGain);
-          oGain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.11);
-        }
+    const blastGain = this.ctx.createGain();
+    const dur = isSniper ? 0.36 : (isShotgun ? 0.26 : 0.14);
+    blastGain.gain.setValueAtTime((isHeavy ? 0.55 : 0.36) * gainScale, now);
+    blastGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    blast.connect(blastFilter);
+    blastFilter.connect(blastGain);
+    blastGain.connect(this.ctx.destination);
+    blast.start(now);
+    blast.stop(now + dur + 0.02);
+
+    // 2. Heavy sub-bass chest thump (sine drop instead of buzzy triangle)
+    const punch = this.ctx.createOscillator();
+    const punchGain = this.ctx.createGain();
+    punch.type = 'sine';
+    punch.frequency.setValueAtTime(isSniper ? 135 : (isShotgun ? 150 : 185), now);
+    punch.frequency.exponentialRampToValueAtTime(28, now + (isHeavy ? 0.14 : 0.08));
+    punchGain.gain.setValueAtTime((isHeavy ? 0.5 : 0.34) * gainScale, now);
+    punchGain.gain.exponentialRampToValueAtTime(0.001, now + (isHeavy ? 0.15 : 0.09));
+    punch.connect(punchGain);
+    punchGain.connect(this.ctx.destination);
+    punch.start(now);
+    punch.stop(now + 0.16);
+
+    // 3. Crisp mechanical bolt / receiver click (close range only)
+    if (dist < 90) {
+      const click = this.ctx.createOscillator();
+      const clickGain = this.ctx.createGain();
+      click.type = 'square';
+      const clickTime = now + (isSniper ? 0.09 : 0.035);
+      click.frequency.setValueAtTime(isSniper ? 1400 : 2100, clickTime);
+      click.frequency.exponentialRampToValueAtTime(600, clickTime + 0.025);
+      clickGain.gain.setValueAtTime(0.08 * gainScale, clickTime);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, clickTime + 0.03);
+      click.connect(clickGain);
+      clickGain.connect(this.ctx.destination);
+      click.start(clickTime);
+      click.stop(clickTime + 0.035);
+    }
+  }
+
         playCannon(dist = 0) {
           if (!this.ctx || dist > 340) return;
           const gainScale = Math.max(0.08, 1 - dist / 340);
