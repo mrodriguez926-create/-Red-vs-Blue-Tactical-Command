@@ -3840,7 +3840,8 @@ window.onerror = function(msg, src, line) {
         const ragdoll = createSoldierRig(team, isAlpha, weaponKey);
         ragdoll.root.position.copy(pos);
         ragdoll.root.rotation.y = yaw;
-        if (isAlpha) window.alphaDeathRagdoll = ragdoll;
+if (isAlpha && typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = false;
+if (isAlpha) window.alphaDeathRagdoll = ragdoll;
 
                 if (isAlpha && ragdoll && ragdoll.headGroup) {
           const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe2e8f0, emissiveIntensity: 0.4 });
@@ -5820,6 +5821,7 @@ window.onerror = function(msg, src, line) {
             player.ammo[player.weaponKey] = WEAPONS[player.weaponKey].magSize;
             document.getElementById('respawn-overlay').classList.add('hidden');
             window.alphaDeathRagdoll = null;
+if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
 
           }
                   if (window.alphaDeathRagdoll && window.alphaDeathRagdoll.headGroup) {
