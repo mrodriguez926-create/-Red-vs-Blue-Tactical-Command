@@ -3837,6 +3837,8 @@ window.onerror = function(msg, src, line) {
       }
 
       function spawnPersistentCorpse(pos, yaw, team, isAlpha = false, impulse = null, wasProne = false, wasCrouching = false, isHeadshot = false, weaponKey = 'ar') {
+        if (isAlpha && window.alphaDeathRagdoll) return;
+
         const ragdoll = createSoldierRig(team, isAlpha, weaponKey);
         ragdoll.root.position.copy(pos);
         ragdoll.root.rotation.y = yaw;
