@@ -6018,7 +6018,7 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
         }
 
         // First-person viewmodel animation
-        viewmodelGroup.visible = !player.vehicle && !((player.ads || player.zoomToggle) && player.weaponKey === 'sniper');
+viewmodelGroup.visible = player.alive && !player.vehicle && !((player.ads || player.zoomToggle) && player.weaponKey === 'sniper');
         if (player.meleeSwingTimer > 0) {
           rifleGroup.visible = false;
           meleeGroup.visible = true;
