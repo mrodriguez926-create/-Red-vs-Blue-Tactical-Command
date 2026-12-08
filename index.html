@@ -5827,6 +5827,10 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
 
           }
                   if (window.alphaDeathRagdoll && window.alphaDeathRagdoll.headGroup) {
+                    
+          if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = false;
+    
+
           const headWorld = new THREE.Vector3();
           window.alphaDeathRagdoll.headGroup.getWorldPosition(headWorld);
           const facing = new THREE.Vector3(
