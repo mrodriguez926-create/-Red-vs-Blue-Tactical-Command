@@ -463,7 +463,7 @@ window.onerror = function(msg, src, line) {
                 if (!this.musicStarted) {
         this.musicStarted = true;
         this.musicMuted = false;
-        const bassNotes = [55, 55, 65.41, 49]; // Dark tactical A1 -> C2 -> G1 progression
+        const bassNotes = [220, 220, 261.63, 196, 174.61, 196]; // Dark tactical A1 -> C2 -> G1 progression
         let step = 0;
         setInterval(() => {
           if (!this.ctx || this.musicMuted || this.ctx.state === 'suspended') return;
@@ -479,12 +479,12 @@ window.onerror = function(msg, src, line) {
           osc.frequency.setValueAtTime(freq, now);
 
           filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(180, now);
+          filter.frequency.setValueAtTime(650, now);
           filter.frequency.exponentialRampToValueAtTime(360, now + 0.8);
           filter.frequency.exponentialRampToValueAtTime(140, now + 1.9);
 
           gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.09, now + 0.35);
+          gain.gain.linearRampToValueAtTime(0.22, now + 0.35);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 1.95);
 
           osc.connect(filter);
