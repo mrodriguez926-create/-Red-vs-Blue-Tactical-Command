@@ -1163,7 +1163,7 @@ window.onerror = function(msg, src, line) {
         hitIndicators: []
       };
 
-      const player = {
+      man_down = {
         name: 'ALPHA-1',
         team: TEAM_BLUE,
         alive: true,
@@ -3842,6 +3842,31 @@ window.onerror = function(msg, src, line) {
         const ragdoll = createSoldierRig(team, isAlpha, weaponKey);
         ragdoll.root.position.copy(pos);
         ragdoll.root.rotation.y = yaw;
+                if (isAlpha && ragdoll && ragdoll.headGroup) {
+          const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe2e8f0, emissiveIntensity: 0.4 });
+          const pupilMat = new THREE.MeshStandardMaterial({ color: 0x090d16 });
+          const lidMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+
+          const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.036, 0.015), eyeMat);
+          leftEye.position.set(-0.052, 0.14, 0.132);
+          const leftPupil = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.024, 0.018), pupilMat);
+          leftPupil.position.set(-0.052, 0.14, 0.134);
+          const leftLid = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.02), lidMat);
+          leftLid.position.set(-0.052, 0.14, 0.136);
+          leftLid.scale.y = 0.05;
+
+          const rightEye = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.036, 0.015), eyeMat);
+          rightEye.position.set(0.052, 0.14, 0.132);
+          const rightPupil = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.024, 0.018), pupilMat);
+          rightPupil.position.set(0.052, 0.14, 0.134);
+          const rightLid = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.02), lidMat);
+          rightLid.position.set(0.052, 0.14, 0.136);
+          rightLid.scale.y = 0.05;
+
+          ragdoll.headGroup.add(leftEye, leftPupil, leftLid, rightEye, rightPupil, rightLid);
+          ragdoll.headGroup.userData.playerEyes = { leftLid, rightLid };
+        }
+
 
         const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
         const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -3985,6 +4010,12 @@ window.onerror = function(msg, src, line) {
             rig.headGroup.rotation.x = pose.headPitch * limbEase + (pose.fallBackward ? -groundSlap : groundSlap);
             rig.headGroup.rotation.y = pose.headYaw * limbEase;
             rig.headGroup.rotation.z = pose.headRoll * limbEase;
+        if (rig.headGroup.userData.playerEyes) {
+          const e = rig.headGroup.userData.playerEyes;
+          const shut = Math.min(1, t * 2.2);
+          e.leftLid.scale.y = 0.05 + shut * 0.95;
+          e.rightLid.scale.y = 0.05 + shut * 0.95;
+        }
 
             rig.leftLeg.hipPivot.rotation.x = THREE.MathUtils.lerp(0, pose.leftLeg.hipX, limbEase) - 0.38 * bucklePhase;
             rig.rightLeg.hipPivot.rotation.x = THREE.MathUtils.lerp(0, pose.rightLeg.hipX, limbEase) - 0.26 * bucklePhase;
