@@ -323,14 +323,13 @@
   </div>
 
   <!-- RESPAWN OVERLAY -->
-  <div id="respawn-overlay" class="hidden fixed inset-x-0 top-4 z-30 flex justify-center pointer-events-none">
-    <div class="glass-panel rounded-xl px-5 py-2.5 text-center border border-rose-500/40 bg-slate-950/80 shadow-lg">
-      <div class="text-[10px] font-bold text-rose-400 tracking-widest">KIA — DEPLOYMENT STANDBY</div>
-      <div id="respawn-reason" class="text-xs font-bold text-slate-200">Eliminated in Action</div>
-      <div id="respawn-timer" class="text-2xl font-black mono text-white mt-0.5">4.0s</div>
+   <div id="respawn-overlay" style="position:fixed; bottom:16px; right:16px; top:auto; left:auto; inset:auto 16px 16px auto; background:transparent; backdrop-filter:none;" class="hidden z-30 pointer-events-none">
+    <div class="glass-panel rounded-lg px-3 py-1.5 text-right border border-rose-500/40 bg-slate-950/75 shadow-lg">
+      <div class="text-[9px] font-bold text-rose-400 tracking-widest">KIA — STANDBY</div>
+      <div id="respawn-reason" class="hidden">Eliminated in Action</div>
+      <div id="respawn-timer" class="text-lg font-black mono text-white">4.0s</div>
     </div>
   </div>
-
   <!-- GAME OVER OVERLAY -->
   <div id="gameover-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
     <div class="glass-panel rounded-2xl p-6 sm:p-8 max-w-md w-full text-center border border-slate-700">
