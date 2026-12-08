@@ -323,13 +323,13 @@
   </div>
 
   <!-- RESPAWN OVERLAY -->
-   <div id="respawn-overlay" style="position:fixed; bottom:16px; right:16px; top:auto; left:auto; inset:auto 16px 16px auto; background:transparent; backdrop-filter:none;" class="hidden z-30 pointer-events-none">
-    <div class="glass-panel rounded-lg px-3 py-1.5 text-right border border-rose-500/40 bg-slate-950/75 shadow-lg">
-      <div class="text-[9px] font-bold text-rose-400 tracking-widest">KIA — STANDBY</div>
-      <div id="respawn-reason" class="hidden">Eliminated in Action</div>
-      <div id="respawn-timer" class="text-lg font-black mono text-white">4.0s</div>
+    <div id="respawn-overlay" style="position:fixed; bottom:36px; left:50%; transform:translateX(-50%); top:auto; right:auto; inset:auto auto 36px 50%; background:transparent; backdrop-filter:none; z-index:40; pointer-events:none; text-align:center;">
+      <div class="glass-panel rounded-2xl px-8 py-4 text-center border-2 border-rose-500/80 bg-slate-950/90 shadow-2xl">
+        <div class="text-3xl sm:text-4xl font-black text-rose-500 tracking-[0.25em] uppercase drop-shadow">KIA</div>
+        <div id="respawn-reason" class="text-xs font-bold text-slate-300 uppercase tracking-widest mt-1">Eliminated in Action</div>
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-2">Respawning in <span id="respawn-timer" class="text-lg font-black mono text-white">4.0s</span></div>
+      </div>
     </div>
-  </div>
   <!-- GAME OVER OVERLAY -->
   <div id="gameover-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
     <div class="glass-panel rounded-2xl p-6 sm:p-8 max-w-md w-full text-center border border-slate-700">
@@ -7422,7 +7422,9 @@ viewmodelGroup.visible = player.alive && !player.vehicle && !((player.ads || pla
         if (player.vehicle) {
           const exitOffset = new THREE.Vector3(Math.cos(player.vehicle.yaw) * 3.4, 0.2, -Math.sin(player.vehicle.yaw) * 3.4);
           const exitPos = pushPointOutOfObstacles(player.vehicle.pos.clone().add(exitOffset), 0.7);
-          player.vehicle.driver = null;
+               if (player.vehicle.driver === player) player.vehicle.driver = null;
+      if (player.vehicle.passenger === player) player.vehicle.passenger = null;
+
           player.vehicle = null;
           sound.updateEngine(false);
           player.pos.copy(exitPos);
@@ -7444,16 +7446,21 @@ viewmodelGroup.visible = player.alive && !player.vehicle && !((player.ads || pla
           const veh = state.vehicles[v];
           if (veh.hp > 0 && veh.team === player.team && veh.driver !== player && player.pos.distanceTo(veh.pos) < 5.8) {
             // If an AI is currently driving this Blue vehicle, shift them to the passenger seat or dismount them
-            if (veh.driver) {
-              const prevDriver = veh.driver;
-              dismountVehicle(prevDriver);
-              if (!veh.passenger) {
-                boardVehicle(prevDriver, veh, 'passenger');
-              }
-            }
-            veh.driver = player;
-            veh.turretYaw = player.yaw + Math.PI;
-            player.vehicle = veh;
+               if (veh.driver && !veh.passenger) {
+          veh.passenger = player;
+          player.vehicle = veh;
+          player.vehCamMode = 'chase';
+          player.prone = false;
+          player.crouching = false;
+          sound.playCommand();
+          return;
+        }
+        if (veh.driver) {
+          dismountVehicle(veh.driver);
+        }
+        veh.driver = player;
+        veh.turretYaw = player.yaw + Math.PI;
+        player.vehicle = veh;
             player.vehCamMode = 'chase';
             player.prone = false;
             player.crouching = false;
@@ -7550,6 +7557,12 @@ viewmodelGroup.visible = player.alive && !player.vehicle && !((player.ads || pla
         state.mode = 'playing';
         requestSafePointerLock();
       }
+document.addEventListener('mousedown', (e) => {
+  if (state.mode !== 'playing') return;
+  if (document.pointerLockElement === canvas) return;
+  if (e.target && e.target.closest('button, input, select, a, #menu-overlay:not(.hidden), #gameover-overlay:not(.hidden), #squad-modal:not(.hidden)')) return;
+  requestSafePointerLock();
+}, true);
 
       // Menu Button Listeners
       document.querySelectorAll('.map-btn').forEach((btn) => {
