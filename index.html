@@ -443,7 +443,19 @@
             this.noiseBuffer = this.ctx.createBuffer(1, sr * 1.5, sr);
             const data = this.noiseBuffer.getChannelData(0);
             for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-          }
+             const revLen = Math.floor(sr * 1.4);
+      const revBuf = this.ctx.createBuffer(2, revLen, sr);
+      for (let c = 0; c < 2; c++) {
+        const ch = revBuf.getChannelData(c);
+        for (let i = 0; i < revLen; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / revLen, 3);
+      }
+      this.reverb = this.ctx.createConvolver();
+      this.reverb.buffer = revBuf;
+      const revGain = this.ctx.createGain();
+      revGain.gain.value = 0.35;
+      this.reverb.connect(revGain);
+      revGain.connect(this.ctx.destination);
+
           if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
         }
         updateEngine(active, speedRatio = 0, boosting = false, isTank = false) {
@@ -521,6 +533,7 @@
       src.connect(filter);
       filter.connect(gain);
       gain.connect(this.ctx.destination);
+         if (this.reverb) gain.connect(this.reverb);
       src.start(startTime, offset, duration + 0.02);
     };
 
