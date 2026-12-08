@@ -455,7 +455,7 @@
       revGain.gain.value = 0.35;
       this.reverb.connect(revGain);
       revGain.connect(this.ctx.destination);
-
+   }
           if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
         }
         updateEngine(active, speedRatio = 0, boosting = false, isTank = false) {
