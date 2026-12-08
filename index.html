@@ -402,6 +402,9 @@
   <script>
     (() => {
       'use strict';
+window.onerror = function(msg, src, line) {
+  document.body.insertAdjacentHTML('afterbegin', '<div style="position:fixed;top:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;padding:12px;font-family:monospace;font-size:14px;">ERROR on line ' + line + ': ' + msg + '</div>');
+};
 
       // =========================================================================
       // 1. SYNTHESIZED WEB AUDIO & TACTICAL SOLDIER VOICE COMMS ENGINE
