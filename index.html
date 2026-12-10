@@ -7445,18 +7445,15 @@ viewmodelGroup.visible = player.alive && !player.vehicle && !((player.ads || pla
         for (let v = 0; v < state.vehicles.length; v++) {
           const veh = state.vehicles[v];
           if (veh.hp > 0 && veh.team === player.team && veh.driver !== player && player.pos.distanceTo(veh.pos) < 5.8) {
-            // If an AI is currently driving this Blue vehicle, shift them to the passenger seat or dismount them
-               if (veh.driver && !veh.passenger) {
-          veh.passenger = player;
-          player.vehicle = veh;
-          player.vehCamMode = 'chase';
-          player.prone = false;
-          player.crouching = false;
-          sound.playCommand();
-          return;
-        }
+        // If an AI is currently driving, move them to passenger (or dismount if full) so player drives
         if (veh.driver) {
-          dismountVehicle(veh.driver);
+          const prevDriver = veh.driver;
+          if (!veh.passenger) {
+            veh.passenger = prevDriver;
+            prevDriver.vehicleSeat = 'passenger';
+          } else {
+            dismountVehicle(prevDriver);
+          }
         }
         veh.driver = player;
         veh.turretYaw = player.yaw + Math.PI;
