@@ -4291,25 +4291,29 @@ if (isAlpha) window.alphaDeathRagdoll = ragdoll;
         if (!soldier || !veh || !soldier.alive || soldier.downed || veh.hp <= 0) return false;
         if (soldier.vehicle) dismountVehicle(soldier);
 
-        let seat = preferredSeat;
-        if (!seat) {
-          if (!veh.driver) seat = 'driver';
-          else if (!veh.passenger) seat = 'passenger';
-        }
-        if (!seat) return false;
-        if (seat === 'driver' && veh.driver && veh.driver !== soldier) return false;
-        if (seat === 'passenger' && veh.passenger && veh.passenger !== soldier) return false;
+      let seat = preferredSeat;
+      if (!seat) {
+        if (!veh.driver) seat = 'driver';
+        else if (!veh.passenger) seat = 'passenger';
+        else if (!veh.gunner) seat = 'gunner';
+      }
+      if (!seat) return false;
+      if (seat === 'driver' && veh.driver && veh.driver !== soldier) return false;
+      if (seat === 'passenger' && veh.passenger && veh.passenger !== soldier) return false;
+      if (seat === 'gunner' && veh.gunner && veh.gunner !== soldier) return false;
 
-        if (seat === 'driver') {
-          veh.driver = soldier;
-          veh.turretYaw = soldier.yaw + (soldier === player ? Math.PI : 0);
-        } else {
-          veh.passenger = soldier;
-        }
-        soldier.vehicle = veh;
-        soldier.vehicleSeat = seat;
-        soldier.prone = false;
-        soldier.crouching = false;
+      if (seat === 'driver') {
+        veh.driver = soldier;
+        veh.turretYaw = soldier.yaw + (soldier === player ? Math.PI : 0);
+      } else if (seat === 'gunner') {
+        veh.gunner = soldier;
+      } else {
+        veh.passenger = soldier;
+      }
+      soldier.vehicle = veh;
+      soldier.vehicleSeat = seat;
+      soldier.prone = false;
+      soldier.crouching = false;
 
         if (soldier !== player) {
           sound.shout(
@@ -4329,6 +4333,7 @@ if (isAlpha) window.alphaDeathRagdoll = ragdoll;
         const sideSign = soldier.vehicleSeat === 'passenger' ? -1 : 1;
         if (veh.driver === soldier) veh.driver = null;
         if (veh.passenger === soldier) veh.passenger = null;
+           if (veh.gunner === soldier) veh.gunner = null;
         soldier.vehicle = null;
         soldier.vehicleSeat = null;
 
@@ -4339,8 +4344,7 @@ if (isAlpha) window.alphaDeathRagdoll = ragdoll;
         );
         const exitPos = pushPointOutOfObstacles(veh.pos.clone().add(exitOffset), 0.7);
         soldier.pos.copy(exitPos);
-        if (soldier.rig) {
-          soldier.rig.root.visible = soldier.alive;
+          soldier.rig.root.visible = (soldier === player) ? false : soldier.alive;
           soldier.rig.root.position.copy(soldier.pos);
           soldier.rig.pelvisGroup.position.y = 0.92;
           soldier.rig.pelvisGroup.rotation.set(0, 0, 0);
@@ -4360,32 +4364,72 @@ if (isAlpha) window.alphaDeathRagdoll = ragdoll;
         if (soldier !== player) dismountVehicle(soldier);
         return;
       }
-        const rig = soldier.rig;
-      rig.root.visible = !(soldier === player && seat === 'passenger');
-        const seats = veh.mesh.userData.seats || {
-          driver: new THREE.Vector3(-0.45, 0.75, -0.2),
-          passenger: new THREE.Vector3(0.45, 0.75, -0.2)
-        };
-        const localSeat = (seats[seat] || seats.driver).clone();
+      const rig = soldier.rig;
+      const isLocalFirstPerson = (soldier === player) && (seat === 'passenger' || seat === 'gunner' || (seat === 'driver' && player.vehCamMode !== 'chase'));
+      rig.root.visible = !isLocalFirstPerson;
+
+      const seats = (veh.mesh && veh.mesh.userData && veh.mesh.userData.seats) || {
+        driver: new THREE.Vector3(-0.48, 0.72, -0.15),
+        passenger: new THREE.Vector3(0.48, 0.72, -0.15),
+        gunner: new THREE.Vector3(0, 1.38, -0.45)
+      };
+      const localSeat = (seats[seat] || (seat === 'gunner' ? new THREE.Vector3(0, 1.38, -0.45) : seats.driver)).clone();
+
+      if (veh.mesh) {
+        veh.mesh.updateMatrixWorld();
+        soldier.pos.copy(localSeat.applyMatrix4(veh.mesh.matrixWorld));
+      } else {
         localSeat.applyAxisAngle(new THREE.Vector3(0, 1, 0), veh.yaw);
         soldier.pos.copy(veh.pos).add(localSeat);
-
-        rig.root.position.copy(soldier.pos);
-        rig.root.rotation.y = seat === 'passenger' ? soldier.yaw : veh.yaw;
-
-        // Seated crew posture inside buggy / tank hatch
-        rig.pelvisGroup.position.y = 0.42;
-        rig.pelvisGroup.rotation.x = -0.08;
-        rig.spinePivot.rotation.z = THREE.MathUtils.clamp(-veh.suspRoll * 0.6, -0.22, 0.22);
-        rig.leftLeg.hipPivot.rotation.x = -1.32;
-        rig.rightLeg.hipPivot.rotation.x = -1.32;
-        rig.leftLeg.kneePivot.rotation.x = 1.38;
-        rig.rightLeg.kneePivot.rotation.x = 1.38;
-        rig.leftArm.shoulderPivot.rotation.x = seat === 'driver' ? -1.05 : -0.95;
-        rig.leftArm.elbowPivot.rotation.x = -0.65;
-        rig.rightArm.shoulderPivot.rotation.x = seat === 'driver' ? -1.05 : -0.82;
-        rig.rightArm.elbowPivot.rotation.x = -0.75;
       }
+
+      rig.root.position.copy(soldier.pos);
+      rig.root.rotation.order = 'YXZ';
+      rig.root.rotation.y = (seat === 'passenger' || seat === 'gunner') ? soldier.yaw : veh.yaw;
+      rig.root.rotation.x = (seat === 'driver') ? (veh.suspPitch || 0) : 0;
+      rig.root.rotation.z = (seat === 'driver') ? (veh.suspRoll || 0) : 0;
+
+      if (seat === 'gunner') {
+        // Standing roof-turret gunner posture
+        rig.pelvisGroup.position.y = 0.88;
+        rig.pelvisGroup.rotation.x = -0.08;
+        rig.spinePivot.rotation.z = 0;
+        rig.leftLeg.hipPivot.rotation.x = -0.15;
+        rig.rightLeg.hipPivot.rotation.x = 0.15;
+        rig.leftLeg.kneePivot.rotation.x = 0.22;
+        rig.rightLeg.kneePivot.rotation.x = 0.22;
+        rig.leftArm.shoulderPivot.rotation.x = -1.25;
+        rig.leftArm.shoulderPivot.rotation.z = 0.25;
+        rig.leftArm.elbowPivot.rotation.x = -0.55;
+        rig.rightArm.shoulderPivot.rotation.x = -1.25;
+        rig.rightArm.shoulderPivot.rotation.z = -0.25;
+        rig.rightArm.elbowPivot.rotation.x = -0.55;
+      } else {
+        // Realistic seated posture inside buggy bucket seats
+        rig.pelvisGroup.position.y = 0.56;
+        rig.pelvisGroup.rotation.x = -0.14;
+        rig.spinePivot.rotation.z = THREE.MathUtils.clamp(-(veh.suspRoll || 0) * 0.45, -0.18, 0.18);
+        rig.leftLeg.hipPivot.rotation.x = -1.42;
+        rig.rightLeg.hipPivot.rotation.x = -1.42;
+        rig.leftLeg.kneePivot.rotation.x = 1.48;
+        rig.rightLeg.kneePivot.rotation.x = 1.48;
+        if (seat === 'driver') {
+          rig.leftArm.shoulderPivot.rotation.x = -1.12;
+          rig.leftArm.shoulderPivot.z = 0.26;
+          rig.leftArm.elbowPivot.rotation.x = -0.52;
+          rig.rightArm.shoulderPivot.rotation.x = -1.12;
+          rig.rightArm.shoulderPivot.z = -0.26;
+          rig.rightArm.elbowPivot.rotation.x = -0.52;
+        } else {
+          rig.leftArm.shoulderPivot.rotation.x = -0.85;
+          rig.leftArm.shoulderPivot.z = 0.18;
+          rig.leftArm.elbowPivot.rotation.x = -0.75;
+          rig.rightArm.shoulderPivot.rotation.x = -0.85;
+          rig.rightArm.shoulderPivot.z = -0.18;
+          rig.rightArm.elbowPivot.rotation.x = -0.75;
+        }
+      }
+    }
 
       function computeVehicleAvoidanceSteer(veh, desiredYaw) {
         const probeDist = veh.type === 'tank' ? 11.5 : 10.0;
@@ -4795,11 +4839,11 @@ if (isAlpha) window.alphaDeathRagdoll = ragdoll;
           v.speed = actualVx * newFwd.x + actualVz * newFwd.z;
 
           // Climb Ramps & Track Terrain Height
-          const groundY = getSurfaceHeightAt(v.pos.x, v.pos.z, v.pos.y + 0.95);
-          if (v.pos.y <= groundY) {
-            v.pos.y = groundY;
-            v.vel.y = 0;
-          }
+        const groundY = getSurfaceHeightAt(v.pos.x, v.pos.z, v.pos.y + 0.95);
+        if (v.pos.y <= groundY + 0.12) {
+          v.pos.y += (groundY - v.pos.y) * Math.min(1, 24 * dt);
+          v.vel.y = 0;
+        }
 
           // Sample front & rear ground height for natural ramp slope pitch
           const frontProbe = v.pos.clone().addScaledVector(newFwd, isTank ? 2.4 : 1.7);
@@ -4852,9 +4896,41 @@ if (isAlpha) window.alphaDeathRagdoll = ragdoll;
           }
 
           // Sync seated AI driver & passenger poses and allow passenger co-gunner fire
-         if (v.driver) {
-            syncSeatedSoldierPose(v.driver, v, 'driver');
+        if (v.driver) {
+          syncSeatedSoldierPose(v.driver, v, 'driver');
+        }
+        if (v.gunner) {
+          syncSeatedSoldierPose(v.gunner, v, 'gunner');
+          if (v.gunner !== player) {
+            if (!v.gunner.alive || v.gunner.downed) {
+              dismountVehicle(v.gunner);
+            } else {
+              v.gunner.burstCooldown = Math.max(0, (v.gunner.burstCooldown || 0) - dt);
+              const gunEye = v.gunner.pos.clone().add(new THREE.Vector3(0, 1.5, 0));
+              let bestTarget = null;
+              let bestDist = 110;
+              const enemyList = v.team === TEAM_BLUE ? state.soldiers : [player, ...state.soldiers];
+              for (let pe = 0; pe < enemyList.length; pe++) {
+                const cand = enemyList[pe];
+                if (!cand.alive || cand.downed || cand.team === v.team || cand.vehicle) continue;
+                const d = v.gunner.pos.distanceTo(cand.pos);
+                if (d < bestDist && hasLineOfSight(gunEye, cand.pos.clone().add(new THREE.Vector3(0, 1.15, 0)))) {
+                  bestDist = d;
+                  bestTarget = cand;
+                }
+              }
+              if (bestTarget) {
+                const toE = bestTarget.pos.clone().sub(v.gunner.pos).setY(0).normalize();
+                v.gunner.yaw = Math.atan2(toE.x, toE.z);
+                if (v.gunner.burstCooldown <= 0) {
+                  v.gunner.burstCooldown = 0.14;
+                  const aimDir = bestTarget.pos.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(gunEye).normalize();
+                  fireSoldierWeapon(v.gunner, gunEye, aimDir, false);
+                }
+              }
+            }
           }
+        }
           if (v.passenger && v.passenger !== player) {
             const pax = v.passenger;
             if (!pax.alive || pax.downed) {
@@ -5971,8 +6047,12 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
 
         // Camera & ADS / Persistent Zoom Lock interpolation
         player.ads = (isRightMouseDown || player.zoomToggle) && player.meleeSwingTimer <= 0;
+      const isPlayerDriver = player.vehicle && player.vehicle.driver === player;
       const isPlayerPassenger = player.vehicle && player.vehicle.passenger === player;
-      const targetEye = player.vehicle ? (isPlayerPassenger ? 0.65 : (player.vehicle.type === 'tank' ? 2.95 : 2.45)) : (player.prone ? 0.38 : (player.crouching ? 1.05 : 1.68));
+      const isPlayerGunner = player.vehicle && player.vehicle.gunner === player;
+      const isVehicleFirstPerson = isPlayerPassenger || isPlayerGunner || (isPlayerDriver && player.vehCamMode !== 'chase');
+
+      const targetEye = player.vehicle ? (player.vehicle.type === 'tank' ? 2.95 : 2.45) : (player.prone ? 0.38 : (player.crouching ? 1.05 : 1.68));
       player.currentEyeHeight += (targetEye - player.currentEyeHeight) * Math.min(1, 14 * dt);
 
       const targetLean = (keys['KeyE'] ? 1 : 0) - (keys['KeyQ'] ? 1 : 0);
@@ -5981,31 +6061,38 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
       const rightVec = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
       const desiredCam = player.pos.clone().add(new THREE.Vector3(0, player.currentEyeHeight, 0));
 
-      if (player.vehicle && !isPlayerPassenger && player.vehCamMode !== 'hood') {
-          const v = player.vehicle;
-          const aimLookDir = new THREE.Vector3(
-            -Math.sin(player.yaw) * Math.cos(player.pitch),
-            Math.sin(player.pitch),
-            -Math.cos(player.yaw) * Math.cos(player.pitch)
-          ).normalize();
-          const chaseDist = v.type === 'tank' ? 8.4 : 6.6;
-          const chaseLift = v.type === 'tank' ? 1.35 : 1.05;
-          const chaseGoal = desiredCam.clone()
-            .addScaledVector(aimLookDir, -chaseDist)
-            .add(new THREE.Vector3(0, chaseLift, 0));
-          chaseGoal.y = Math.max(v.pos.y + 0.9, chaseGoal.y);
-
-          const camObstruction = traceEnvironmentSegment(desiredCam, chaseGoal);
-          if (camObstruction) {
-            desiredCam.lerpVectors(desiredCam, camObstruction.point, 0.85);
-          } else {
-            desiredCam.copy(chaseGoal);
-          }
-      } else if (isPlayerPassenger) {
+      if (player.vehicle && !isVehicleFirstPerson) {
         const v = player.vehicle;
-        const localSeat = new THREE.Vector3(-0.52, 1.52, -0.15);
-        localSeat.applyAxisAngle(new THREE.Vector3(0, 1, 0), v.yaw);
-        desiredCam.copy(v.pos).add(localSeat);
+        const aimLookDir = new THREE.Vector3(
+          -Math.sin(player.yaw) * Math.cos(player.pitch),
+          Math.sin(player.pitch),
+          -Math.cos(player.yaw) * Math.cos(player.pitch)
+        ).normalize();
+        const chaseDist = v.type === 'tank' ? 8.4 : 6.6;
+        const chaseLift = v.type === 'tank' ? 1.35 : 1.05;
+        const chaseGoal = desiredCam.clone()
+          .addScaledVector(aimLookDir, -chaseDist)
+          .add(new THREE.Vector3(0, chaseLift, 0));
+        chaseGoal.y = Math.max(v.pos.y + 0.9, chaseGoal.y);
+
+        const camObstruction = traceEnvironmentSegment(desiredCam, chaseGoal);
+        if (camObstruction) {
+          desiredCam.lerpVectors(desiredCam, camObstruction.point, 0.85);
+        } else {
+          desiredCam.copy(chaseGoal);
+        }
+      } else if (isVehicleFirstPerson) {
+        const v = player.vehicle;
+        const seatEye = isPlayerDriver
+          ? new THREE.Vector3(-0.48, 1.50, -0.12)
+          : (isPlayerPassenger ? new THREE.Vector3(0.48, 1.50, -0.12) : new THREE.Vector3(0, 2.28, -0.45));
+        if (v.mesh) {
+          v.mesh.updateMatrixWorld();
+          desiredCam.copy(seatEye.applyMatrix4(v.mesh.matrixWorld));
+        } else {
+          seatEye.applyAxisAngle(new THREE.Vector3(0, 1, 0), v.yaw);
+          desiredCam.copy(v.pos).add(seatEye);
+        }
       } else if (!player.vehicle && Math.abs(player.leanAmount) > 0.01) {
         const leanOffset = rightVec.clone().multiplyScalar(player.leanAmount * 0.48);
         if (!isPointBlocked(desiredCam.clone().add(leanOffset), 0.22)) {
@@ -6013,30 +6100,35 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
         }
       }
 
-        player.swayPhase += dt * (player.ads ? 1.8 : 2.6);
-        const swayAmp = player.vehicle ? 0 : ((player.ads ? 0.0014 : 0.0007) * (player.prone ? 0.2 : 1.0));
+      player.swayPhase += dt * (player.ads ? 1.8 : 2.6);
+      const swayAmp = player.vehicle ? 0 : ((player.ads ? 0.0014 : 0.0067) * (player.prone ? 0.2 : 1.0));
+      if (player.vehicle) {
+        camera.position.lerp(desiredCam, Math.min(1, 28 * dt));
+      } else {
         camera.position.copy(desiredCam);
-        camera.rotation.order = 'YXZ';
-        camera.rotation.y = player.yaw + player.recoilYaw + Math.cos(player.swayPhase * 0.5) * swayAmp;
-        camera.rotation.x = THREE.MathUtils.clamp(player.pitch + player.recoilPitch + Math.sin(player.swayPhase) * swayAmp, -1.44, 1.44);
-        camera.rotation.z = player.vehicle ? (-player.vehicle.suspRoll * 0.35) : (-player.leanAmount * 0.08);
+      }
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = player.yaw + player.recoilYaw + Math.cos(player.swayPhase * 0.5) * swayAmp;
+      camera.rotation.x = THREE.MathUtils.clamp(player.pitch + player.recoilPitch + Math.sin(player.swayPhase) * swayAmp, -1.44, 1.44);
+      camera.rotation.z = player.vehicle ? (-player.vehicle.suspRoll * 0.35) : (-player.leanAmount * 0.08);
 
-        const wpn = WEAPONS[player.weaponKey] || WEAPONS.ar;
-        const activeZoomFov = player.zoomToggle ? Math.min(wpn.adsFov, 38) : wpn.adsFov;
-        const vehSpeedFov = player.vehicle ? (75 + Math.min(11, Math.abs(player.vehicle.speed) * 0.32)) : 75;
-        const targetFov = (player.ads || player.zoomToggle) ? activeZoomFov : (player.vehicle ? vehSpeedFov : (keys['ShiftLeft'] && keys['KeyW'] ? 82 : 75));
-        if (Math.abs(camera.fov - targetFov) > 0.1) {
-          camera.fov += (targetFov - camera.fov) * Math.min(1, 16 * dt);
-          camera.updateProjectionMatrix();
-        }
+      const wpn = WEAPONS[player.weaponKey] || WEAPONS.ar;
+      const activeZoomFov = player.zoomToggle ? Math.min(wpn.adsFov, 38) : wpn.adsFov;
+      const vehSpeedFov = player.vehicle ? (75 + Math.min(11, Math.abs(player.vehicle.speed) * 0.32)) : 75;
+      const isCanShootVeh = isPlayerPassenger || isPlayerGunner;
+      const targetFov = ((player.ads || player.zoomToggle) && (!player.vehicle || isCanShootVeh)) ? activeZoomFov : (player.vehicle ? vehSpeedFov : ((keys['ShiftLeft'] && keys['KeyW'] && !player.crouching && !player.prone) ? 82 : 75));
+      if (Math.abs(camera.fov - targetFov) > 0.1) {
+        camera.fov += (targetFov - camera.fov) * Math.min(1, 16 * dt);
+        camera.updateProjectionMatrix();
+      }
 
-        const scopeEl = document.getElementById('scope-overlay');
-        if (scopeEl) {
-        scopeEl.classList.toggle('hidden', !((player.ads || player.zoomToggle) && player.weaponKey === 'sniper' && (!player.vehicle || isPlayerPassenger)));
+      const scopeEl = document.getElementById('scope-overlay');
+      if (scopeEl) {
+        scopeEl.classList.toggle('hidden', !((player.ads || player.zoomToggle) && player.weaponKey === 'sniper' && (!player.vehicle || isCanShootVeh)));
       }
 
       // First-person viewmodel animation
-      viewmodelGroup.visible = player.alive && (!player.vehicle || isPlayerPassenger) && !((player.ads || player.zoomToggle) && player.weaponKey === 'sniper');
+      viewmodelGroup.visible = player.alive && (!player.vehicle || isCanShootVeh) && !((player.ads || player.zoomToggle) && player.weaponKey === 'sniper');
         if (player.meleeSwingTimer > 0) {
           rifleGroup.visible = false;
           meleeGroup.visible = true;
@@ -6090,7 +6182,7 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
         }
 
         // Trigger firing
-      if (isMouseDown && !state.squadMenuOpen && (!player.vehicle || isPlayerPassenger) && !player.reloading && player.meleeSwingTimer <= 0 && player.fireCooldown <= 0) {
+      if (isMouseDown && !state.squadMenuOpen && (!player.vehicle || isPlayerPassenger || isPlayerGunner) && !player.reloading && player.meleeSwingTimer <= 0 && player.fireCooldown <= 0) {
           if (player.ammo[player.weaponKey] > 0) {
             player.ammo[player.weaponKey]--;
             player.fireCooldown = 60 / wpn.rpm;
@@ -7442,6 +7534,7 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
         const exitPos = pushPointOutOfObstacles(player.vehicle.pos.clone().add(exitOffset), 0.7);
         if (player.vehicle.driver === player) player.vehicle.driver = null;
         if (player.vehicle.passenger === player) player.vehicle.passenger = null;
+        if (player.vehicle.gunner === player) player.vehicle.gunner = null;
         if (player.rig) player.rig.root.visible = false;
 
         player.vehicle = null;
@@ -7460,28 +7553,28 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
         }
 
         if (tryPickupNearbyWeapon()) return;
-
       for (let v = 0; v < state.vehicles.length; v++) {
         const veh = state.vehicles[v];
-        if (veh.hp > 0 && veh.team === player.team && veh.driver !== player && veh.passenger !== player && player.pos.distanceTo(veh.pos) < 5.8) {
+        if (veh.hp > 0 && veh.team === player.team && veh.driver !== player && veh.passenger !== player && veh.gunner !== player && player.pos.distanceTo(veh.pos) < 5.8) {
           if (veh.driver) {
-            // Option A: AI is already driving -> player boards as First-Person Passenger Shooter
-            if (veh.passenger) {
-              dismountVehicle(veh.passenger);
+            if (!veh.passenger) {
+              veh.passenger = player;
+            } else {
+              if (veh.gunner) dismountVehicle(veh.gunner);
+              veh.gunner = player;
             }
-            veh.passenger = player;
           } else {
-            // Empty vehicle -> player boards as Driver
             veh.driver = player;
             veh.turretYaw = player.yaw + Math.PI;
           }
           player.vehicle = veh;
-          player.vehCamMode = 'chase';
+          player.vehCamMode = 'first';
           player.prone = false;
           player.crouching = false;
           sound.playCommand();
           return;
         }
+      }
       }
     }
 
