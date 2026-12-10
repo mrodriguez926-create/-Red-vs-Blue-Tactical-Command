@@ -6001,12 +6001,24 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
           } else {
             desiredCam.copy(chaseGoal);
           }
-        } else if (!player.vehicle && Math.abs(player.leanAmount) > 0.01) {
-          const leanOffset = rightVec.clone().multiplyScalar(player.leanAmount * 0.48);
-          if (!isPointBlocked(desiredCam.clone().add(leanOffset), 0.22)) {
-            desiredCam.add(leanOffset);
-          }
+            } else if (isPlayerPassenger) {
+        const v = player.vehicle;
+        const seatLocal = (v.mesh && v.mesh.userData && v.mesh.userData.seats && v.mesh.userData.seats.passenger)
+          ? v.mesh.userData.seats.passenger.clone()
+          : new THREE.Vector3(0.48, 0.72, -0.15);
+        seatLocal.y += 0.78;
+        if (v.mesh) {
+          v.mesh.updateMatrixWorld();
+          desiredCam.copy(seatLocal.applyMatrix4(v.mesh.matrixWorld));
+        } else {
+          desiredCam.copy(v.pos).add(seatLocal);
         }
+      } else if (!player.vehicle && Math.abs(player.leanAmount) > 0.01) {
+        const leanOffset = rightVec.clone().multiplyScalar(player.leanAmount * 0.48);
+        if (!isPointBlocked(desiredCam.clone().add(leanOffset), 0.22)) {
+          desiredCam.add(leanOffset);
+        }
+      }
 
         player.swayPhase += dt * (player.ads ? 1.8 : 2.6);
         const swayAmp = player.vehicle ? 0 : ((player.ads ? 0.0014 : 0.0007) * (player.prone ? 0.2 : 1.0));
