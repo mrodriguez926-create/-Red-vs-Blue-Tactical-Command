@@ -4343,18 +4343,18 @@ if (isAlpha) window.alphaDeathRagdoll = ragdoll;
           -Math.sin(veh.yaw) * 3.2 * sideSign
         );
         const exitPos = pushPointOutOfObstacles(veh.pos.clone().add(exitOffset), 0.7);
-        soldier.pos.copy(exitPos);
-          soldier.rig.root.visible = (soldier === player) ? false : soldier.alive;
-          soldier.rig.root.position.copy(soldier.pos);
-          soldier.rig.pelvisGroup.position.y = 0.92;
-          soldier.rig.pelvisGroup.rotation.set(0, 0, 0);
-          soldier.rig.leftLeg.hipPivot.rotation.x = 0;
-          soldier.rig.rightLeg.hipPivot.rotation.x = 0;
-          soldier.rig.leftLeg.kneePivot.rotation.x = 0;
-          soldier.rig.rightLeg.kneePivot.rotation.x = 0;
-        }
+      soldier.pos.copy(exitPos);
+      if (soldier.rig) {
+        soldier.rig.root.visible = (soldier === player) ? false : soldier.alive;
+        soldier.rig.root.position.copy(soldier.pos);
+        soldier.rig.pelvisGroup.position.y = 0.92;
+        soldier.rig.pelvisGroup.rotation.set(0, 0, 0);
+        soldier.rig.leftLeg.hipPivot.rotation.x = 0;
+        soldier.rig.rightLeg.hipPivot.rotation.x = 0;
+        soldier.rig.leftLeg.kneePivot.rotation.x = 0;
+        soldier.rig.rightLeg.kneePivot.rotation.x = 0;
       }
-     }
+    }
     function syncSeatedSoldierPose(soldier, veh, seat) {
       if (!soldier || !veh) return;
       if (soldier === player && !player.rig && typeof createSoldierRig === 'function') {
