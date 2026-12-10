@@ -7697,7 +7697,17 @@ document.addEventListener('click', (e) => {
         });
       });
 
-      document.getElementById('autoaim-toggle-btn').addEventListener('click', cycleAutoAimMode);
+     document.getElementById('autoaim-toggle-btn').addEventListener('click', (e) => {
+      if (typeof cycleAutoAimMode === 'function') {
+        cycleAutoAimMode(e);
+      } else {
+        const modes = ['assist', 'lock', 'off'];
+        const labels = { assist: 'AIM: ASSIST', lock: 'AIM: LOCK', off: 'AIM: OFF' };
+        const next = modes[(modes.indexOf(state.autoAimMode || 'assist') + 1) % modes.length];
+        state.autoAimMode = next;
+        e.target.textContent = labels[next];
+      }
+    });
       document.getElementById('squad-preset-btn').addEventListener('click', (e) => {
         const presets = ['fireteam', 'all', 'none'];
         const labels = { fireteam: 'SQUAD: 3', all: 'SQUAD: ALL (13)', none: 'SQUAD: HAND-PICK' };
