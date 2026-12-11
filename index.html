@@ -5320,13 +5320,15 @@ if (isAlpha) window.alphaDeathRagdoll = ragdoll;
                 dismountVehicle(prevGun);
                 applyDamage(prevGun, 110, attacker, false, 'VEHICLE BLAST');
               }
-              if (player.vehicle === veh) {
-                player.vehicle = null;
-                veh.driver = veh.driver === player ? null : veh.driver;
-                veh.passenger = veh.passenger === player ? null : veh.passenger;
-                veh.gunner = veh.gunner === player ? null : veh.gunner;
-                applyDamage(player, 160, attacker, false, 'VEHICLE BLAST');
-              }
+if (player.vehicle === veh) {
+            dismountVehicle(player);
+            player.vehicle = null;
+            player.vehicleSeat = null;
+            veh.driver = veh.driver === player ? null : veh.driver;
+            veh.passenger = veh.passenger === player ? null : veh.passenger;
+            veh.gunner = veh.gunner === player ? null : veh.gunner;
+            applyDamage(player, 9999, attacker, false, 'VEHICLE BLAST');
+          }
               triggerExplosion(veh.pos, 11, 140, attacker, 'VEHICLE WRECK');
             }
           }
@@ -6059,12 +6061,14 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
       const isPlayerGunner = player.vehicle && player.vehicle.gunner === player;
       const isVehicleFirstPerson = isPlayerPassenger || isPlayerGunner || (isPlayerDriver && player.vehCamMode !== 'chase');
 
-const targetEye = player.vehicle
-        ? (isPlayerDriver
-            ? (player.vehicle.type === 'tank' ? 3.35 : 2.85)
-            : (player.vehicle.type === 'tank' ? 2.95 : 2.45))
-        : (player.prone ? 0.38 : (player.crouching ? 1.05 : 1.68));
-      player.currentEyeHeight += (targetEye - player.currentEyeHeight) * Math.min(1, 14 * dt);
+const targetEye = !player.alive
+        ? 0.25
+        : (player.vehicle
+            ? (isPlayerDriver
+                ? (player.vehicle.type === 'tank' ? 3.35 : 2.85)
+                : (player.vehicle.type === 'tank' ? 2.95 : 2.45))
+            : (player.prone ? 0.38 : (player.crouching ? 1.05 : 1.68)));
+        player.currentEyeHeight += (targetEye - player.currentEyeHeight) * Math.min(1, 14 * dt);
 
       const targetLean = (keys['KeyE'] ? 1 : 0) - (keys['KeyQ'] ? 1 : 0);
       player.leanAmount += (targetLean - player.leanAmount) * Math.min(1, 12 * dt);
@@ -6129,9 +6133,13 @@ const seatEye = isPlayerDriver
       }
       camera.rotation.order = 'YXZ';
       camera.rotation.y = player.yaw + player.recoilYaw + Math.cos(player.swayPhase * 0.5) * swayAmp;
-      camera.rotation.x = THREE.MathUtils.clamp(player.pitch + player.recoilPitch + Math.sin(player.swayPhase) * swayAmp, -1.44, 1.44);
-      camera.rotation.z = player.vehicle ? (-player.vehicle.suspRoll * 0.35) : (-player.leanAmount * 0.08);
-
+player.deathTilt = !player.alive
+        ? (player.deathTilt || 0) + (0.48 - (player.deathTilt || 0)) * Math.min(1, 7 * dt)
+        : 0;
+      camera.rotation.x = THREE.MathUtils.clamp(player.pitch + player.recoilPitch + Math.sin(player.swayPhase) * swayAmp - (player.deathTilt * 0.4), -1.44, 1.44);
+      camera.rotation.z = !player.alive
+        ? player.deathTilt
+        : (player.vehicle ? (-player.vehicle.suspRoll * 0.35) : (-player.leanAmount * 0.08));
       const wpn = WEAPONS[player.weaponKey] || WEAPONS.ar;
       const activeZoomFov = player.zoomToggle ? Math.min(wpn.adsFov, 38) : wpn.adsFov;
       const vehSpeedFov = player.vehicle ? (75 + Math.min(11, Math.abs(player.vehicle.speed) * 0.32)) : 75;
