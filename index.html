@@ -7662,7 +7662,7 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
         state.mode = 'playing';
         requestSafePointerLock();
       }
-document.addEventListener('click', (e) => {
+  document.addEventListener('click', (e) => {
   if (state.mode !== 'playing') return;
   if (document.pointerLockElement === canvas) return;
   if (e.target && e.target.closest('button, input, select, a, #menu-overlay:not(.hidden), #gameover-overlay:not(.hidden), #squad-modal:not(.hidden)')) return;
@@ -7831,7 +7831,7 @@ document.addEventListener('click', (e) => {
           }
         } else if (e.code === 'KeyC') {
           if (player.alive && player.vehicle) {
-            player.vehCamMode = player.vehCamMode === 'chase' ? 'hood' : 'chase';
+            player.vehCamMode = player.vehCamMode === 'chase' ? 'first' : 'chase';
             sound.playCommand();
           } else if (player.alive && !player.vehicle) {
             if (player.prone) {
@@ -7955,7 +7955,7 @@ document.addEventListener('click', (e) => {
         buildMap('desert');
         animate(performance.now());
       };
-    })();
+    // end
   </script>
 </body>
 </html>
