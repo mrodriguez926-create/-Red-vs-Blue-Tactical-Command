@@ -6059,16 +6059,27 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
       const isPlayerGunner = player.vehicle && player.vehicle.gunner === player;
       const isVehicleFirstPerson = isPlayerPassenger || isPlayerGunner || (isPlayerDriver && player.vehCamMode !== 'chase');
 
-      const targetEye = player.vehicle ? (player.vehicle.type === 'tank' ? 2.95 : 2.45) : (player.prone ? 0.38 : (player.crouching ? 1.05 : 1.68));
+const targetEye = player.vehicle
+        ? (isPlayerDriver
+            ? (player.vehicle.type === 'tank' ? 3.35 : 2.85)
+            : (player.vehicle.type === 'tank' ? 2.95 : 2.45))
+        : (player.prone ? 0.38 : (player.crouching ? 1.05 : 1.68));
       player.currentEyeHeight += (targetEye - player.currentEyeHeight) * Math.min(1, 14 * dt);
 
       const targetLean = (keys['KeyE'] ? 1 : 0) - (keys['KeyQ'] ? 1 : 0);
       player.leanAmount += (targetLean - player.leanAmount) * Math.min(1, 12 * dt);
 
       const rightVec = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-      const desiredCam = player.pos.clone().add(new THREE.Vector3(0, player.currentEyeHeight, 0));
+      const desiredCam = (isPlayerDriver ? player.vehicle.pos.clone() : player.pos.clone())
+        .add(new THREE.Vector3(0, player.currentEyeHeight, 0));
 
-      if (player.vehicle && !isVehicleFirstPerson) {
+      if (isPlayerDriver && isVehicleFirstPerson) {
+        const v = player.vehicle;
+        const hoodForward = v.type === 'tank' ? 1.15 : 0.85;
+        desiredCam.x += -Math.sin(v.yaw) * hoodForward;
+        desiredCam.z += -Math.cos(v.yaw) * hoodForward;
+      }
+        if (player.vehicle && !isVehicleFirstPerson) {
         const v = player.vehicle;
         const aimLookDir = new THREE.Vector3(
           -Math.sin(player.yaw) * Math.cos(player.pitch),
@@ -6090,10 +6101,12 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
         }
       } else if (isVehicleFirstPerson) {
         const v = player.vehicle;
-        const seatEye = isPlayerDriver
-          ? new THREE.Vector3(-0.48, 1.50, -0.12)
+const seatEye = isPlayerDriver
+          ? (v.type === 'tank'
+              ? new THREE.Vector3(0, 3.15, -0.95)
+              : new THREE.Vector3(0, 2.45, -0.75))
           : (isPlayerPassenger ? new THREE.Vector3(0.48, 1.50, -0.12) : new THREE.Vector3(0, 2.28, -0.45));
-        if (v.mesh) {
+          if (v.mesh) {
           v.mesh.updateMatrixWorld();
           desiredCam.copy(seatEye.applyMatrix4(v.mesh.matrixWorld));
         } else {
