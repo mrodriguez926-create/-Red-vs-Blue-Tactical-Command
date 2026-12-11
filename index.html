@@ -7745,6 +7745,11 @@ document.addEventListener('click', (e) => {
         gfxSettings.shadowInterval = next === 'fast' ? 0.14 : (next === 'balanced' ? 0.08 : 0.03);
         applyGraphicsMode();
       });
+    const keys = {};
+    let isMouseDown = false;
+    let isRightMouseDown = false;
+    let lastDragX = null;
+    let lastDragY = null;
 
       window.addEventListener('mousedown', (e) => {
         if (state.mode !== 'playing' || state.squadMenuOpen) return;
@@ -7902,7 +7907,6 @@ document.addEventListener('click', (e) => {
           setSquadOrder('flank');
         }
       });
-const keys = {};
       window.addEventListener('keyup', (e) => {
         keys[e.code] = false;
       });
