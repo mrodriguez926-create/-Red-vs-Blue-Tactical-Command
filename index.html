@@ -7575,9 +7575,6 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
           return;
         }
       }
-      }
-    }
-let attackWaypointMesh = null;
       function startMatch() {
         sound.init();
         for (let i = 0; i < state.corpses.length; i++) {
@@ -7745,11 +7742,6 @@ document.addEventListener('click', (e) => {
         gfxSettings.shadowInterval = next === 'fast' ? 0.14 : (next === 'balanced' ? 0.08 : 0.03);
         applyGraphicsMode();
       });
-    const keys = {};
-    let isMouseDown = false;
-    let isRightMouseDown = false;
-    let lastDragX = null;
-    let lastDragY = null;
 
       window.addEventListener('mousedown', (e) => {
         if (state.mode !== 'playing' || state.squadMenuOpen) return;
