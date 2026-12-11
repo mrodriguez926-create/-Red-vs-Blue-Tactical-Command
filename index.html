@@ -6164,11 +6164,7 @@ const seatEye = isPlayerDriver
 
       player.swayPhase += dt * (player.ads ? 1.8 : 2.6);
       const swayAmp = player.vehicle ? 0 : ((player.ads ? 0.0014 : 0.0067) * (player.prone ? 0.2 : 1.0));
-      if (player.vehicle) {
-        camera.position.lerp(desiredCam, Math.min(1, 28 * dt));
-      } else {
-        camera.position.copy(desiredCam);
-}
+camera.position.copy(desiredCam);
       if (isPlayerDriver && player.vehicle) {
         if (player._lastVehId === player.vehicle && player._lastVehYaw !== undefined) {
           let yawDiff = player.vehicle.yaw - player._lastVehYaw;
