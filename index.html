@@ -4178,12 +4178,49 @@ if (isAlpha) window.alphaDeathRagdoll = ragdoll;
           });
           const roofFrame = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.12, 1.92), trimMat);
           roofFrame.position.set(0, 2.06, -0.25);
-          const seatL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.68, 0.56), trimMat);
-          seatL.position.set(-0.48, 1.24, -0.28);
-          const seatR = seatL.clone();
-          seatR.position.x = 0.48;
-          grp.add(roofFrame, seatL, seatR);
+const buildBucketSeat = () => {
+        const seat = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.42), trimMat);
+        base.position.set(0, 0.04, 0.02);
+        const pan = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.09, 0.48), trimMat);
+        pan.position.set(0, 0.11, 0.04);
+        pan.rotation.x = -0.14;
+        const thighLip = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.10), trimMat);
+        thighLip.position.set(0, 0.14, 0.26);
+        thighLip.rotation.x = 0.25;
+        seat.add(base, pan, thighLip);
 
+        [-0.25, 0.25].forEach((sx) => {
+          const hipBolster = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.18, 0.44), trimMat);
+          hipBolster.position.set(sx, 0.20, 0.02);
+          const sideBolster = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.50, 0.15), trimMat);
+          sideBolster.position.set(sx, 0.46, -0.21);
+          sideBolster.rotation.x = -0.24;
+          seat.add(hipBolster, sideBolster);
+        });
+
+        [0.23, 0.37, 0.51, 0.64].forEach((ry, idx) => {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.07), trimMat);
+          rib.position.set(0, ry, -0.16 - idx * 0.034);
+          rib.rotation.x = -0.24;
+          seat.add(rib);
+        });
+
+        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.08), trimMat);
+        neck.position.set(0, 0.72, -0.29);
+        neck.rotation.x = -0.24;
+        const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.08), trimMat);
+        headrest.position.set(0, 0.82, -0.32);
+        headrest.rotation.x = -0.24;
+        seat.add(neck, headrest);
+        return seat;
+      };
+
+      const seatL = buildBucketSeat();
+      seatL.position.set(-0.48, 0.96, -0.22);
+      const seatR = buildBucketSeat();
+      seatR.position.set(0.48, 0.96, -0.22);
+      grp.add(roofFrame, seatL, seatR);
           // Rear-Mounted Spare Wheel & Dual Exhaust Pipes
           const spareTire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 14), VEH_MAT.tire);
           spareTire.rotation.x = Math.PI / 2;
@@ -6107,9 +6144,11 @@ const targetEye = !player.alive
         const v = player.vehicle;
 const seatEye = isPlayerDriver
           ? (v.type === 'tank'
-              ? new THREE.Vector3(0, 3.15, -0.95)
-              : new THREE.Vector3(0, 2.45, -0.75))
-          : (isPlayerPassenger ? new THREE.Vector3(0.48, 1.50, -0.12) : new THREE.Vector3(0, 2.28, -0.45));
+              ? new THREE.Vector3(0, 2.25, 2.85)
+              : new THREE.Vector3(-0.48, 1.50, 0.24))
+          : (isPlayerPassenger
+              ? new THREE.Vector3(0.48, 1.50, 0.24)
+              : new THREE.Vector3(0, 2.28, 0.45));
           if (v.mesh) {
           v.mesh.updateMatrixWorld();
           desiredCam.copy(seatEye.applyMatrix4(v.mesh.matrixWorld));
