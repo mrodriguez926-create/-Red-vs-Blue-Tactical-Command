@@ -7577,7 +7577,7 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
       }
       }
     }
-
+let attackWaypointMesh = null;
       function startMatch() {
         sound.init();
         for (let i = 0; i < state.corpses.length; i++) {
@@ -7621,7 +7621,7 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
         player.recoilVelPitch = 0;
         player.recoilVelYaw = 0;
         player.vehicle = null;
-        player.vehCamMode = 'chase';
+        player.vehCamMode = 'first';
         sound.updateEngine(false);
         player.carryingAlly = null;
         player.inventory = ['ar', 'smg'];
