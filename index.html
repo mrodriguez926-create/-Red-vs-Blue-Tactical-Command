@@ -6096,8 +6096,7 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
       const isPlayerDriver = player.vehicle && player.vehicle.driver === player;
       const isPlayerPassenger = player.vehicle && player.vehicle.passenger === player;
       const isPlayerGunner = player.vehicle && player.vehicle.gunner === player;
-      const isVehicleFirstPerson = isPlayerPassenger || isPlayerGunner || (isPlayerDriver && player.vehCamMode !== 'chase');
-
+const isVehicleFirstPerson = isPlayerPassenger || isPlayerGunner || (isPlayerDriver && player.vehCamMode === 'first');
 const targetEye = !player.alive
         ? 0.25
         : (player.vehicle
@@ -6169,9 +6168,22 @@ const seatEye = isPlayerDriver
         camera.position.lerp(desiredCam, Math.min(1, 28 * dt));
       } else {
         camera.position.copy(desiredCam);
+}
+      if (isPlayerDriver && player.vehicle) {
+        if (player._lastVehId === player.vehicle && player._lastVehYaw !== undefined) {
+          let yawDiff = player.vehicle.yaw - player._lastVehYaw;
+          while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+          while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+          player.yaw += yawDiff;
+        }
+        player._lastVehId = player.vehicle;
+        player._lastVehYaw = player.vehicle.yaw;
+      } else {
+        player._lastVehId = null;
+        player._lastVehYaw = undefined;
       }
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = player.yaw + player.recoilYaw + Math.cos(player.swayPhase * 0.5) * swayAmp;
+        camera.rotation.y = player.yaw + player.recoilYaw + Math.cos(player.swayPhase * 0.5) * swayAmp;
 player.deathTilt = !player.alive
         ? (player.deathTilt || 0) + (0.48 - (player.deathTilt || 0)) * Math.min(1, 7 * dt)
         : 0;
