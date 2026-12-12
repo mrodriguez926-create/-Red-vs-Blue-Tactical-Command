@@ -4325,17 +4325,17 @@ const buildBucketSeat = () => {
         if (!soldier || !veh || !soldier.alive || soldier.downed || veh.hp <= 0) return false;
         if (soldier.vehicle) dismountVehicle(soldier);
 
+const isTank = Boolean(veh.mesh && veh.mesh.userData && veh.mesh.userData.turretPivot);
       let seat = preferredSeat;
       if (!seat) {
         if (!veh.driver) seat = 'driver';
         else if (!veh.passenger) seat = 'passenger';
-        else if (!veh.gunner) seat = 'gunner';
+        else if (!veh.gunner && !isTank) seat = 'gunner';
       }
       if (!seat) return false;
       if (seat === 'driver' && veh.driver && veh.driver !== soldier) return false;
       if (seat === 'passenger' && veh.passenger && veh.passenger !== soldier) return false;
-      if (seat === 'gunner' && veh.gunner && veh.gunner !== soldier) return false;
-
+      if (seat === 'gunner' && (isTank || (veh.gunner && veh.gunner !== soldier))) return false;
       if (seat === 'driver') {
         veh.driver = soldier;
         veh.turretYaw = soldier.yaw + (soldier === player ? Math.PI : 0);
@@ -6407,9 +6407,10 @@ player.deathTilt = !player.alive
           const veh = state.vehicles[v];
           if (veh.team !== bot.team || veh.hp <= veh.maxHp * 0.35) continue;
 
-    const canBeDriver = !veh.driver && teamAiDrivers < 2;
+const isTank = Boolean(veh.mesh && veh.mesh.userData && veh.mesh.userData.turretPivot);
+      const canBeDriver = !veh.driver && teamAiDrivers < 2;
       const canBePassenger = !veh.passenger && (veh.driver !== null);
-      const canBeGunner = !veh.gunner && (veh.driver !== null);
+      const canBeGunner = !isTank && !veh.gunner && (veh.driver !== null);
       if (!canBeDriver && !canBePassenger && !canBeGunner) continue;
 
       // Prioritize riding shotgun or gunning when the player drives a Blue vehicle!
@@ -6717,9 +6718,10 @@ player.deathTilt = !player.alive
             bot.targetVehicle = findAvailableVehicleForBot(bot);
           }
           if (bot.targetVehicle) {
-            const tv = bot.targetVehicle;
-if (tv.hp <= tv.maxHp * 0.35 || (tv.driver && tv.passenger && tv.gunner)) {
-  bot.targetVehicle = null;
+const tv = bot.targetVehicle;
+        const tvIsTank = Boolean(tv.mesh && tv.mesh.userData && tv.mesh.userData.turretPivot);
+        if (tv.hp <= tv.maxHp * 0.35 || (tv.driver && tv.passenger && (tvIsTank || tv.gunner))) {
+          bot.targetVehicle = null;
             } else if (bot.pos.distanceTo(tv.pos) <= 4.6) {
               boardVehicle(bot, tv);
               bot.targetVehicle = null;
