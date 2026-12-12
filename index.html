@@ -4406,13 +4406,12 @@ dismountVehicle(soldier);
    const isLocalFirstPerson = (soldier === player) && (seat === 'passenger' || seat === 'gunner' || (seat === 'driver' && player.vehCamMode === 'first'));
       rig.root.visible = !isLocalFirstPerson;
 
-      const seats = (veh.mesh && veh.mesh.userData && veh.mesh.userData.seats) || {
+const seats = (veh.mesh && veh.mesh.userData && veh.mesh.userData.seats) || {
         driver: new THREE.Vector3(-0.48, 0.72, -0.15),
         passenger: new THREE.Vector3(0.48, 0.72, -0.15),
-        gunner: new THREE.Vector3(0, 1.38, -0.45)
+        gunner: new THREE.Vector3(0, 0.95, -1.35)
       };
-      const localSeat = (seats[seat] || (seat === 'gunner' ? new THREE.Vector3(0, 1.38, -0.45) : seats.driver)).clone();
-
+      const localSeat = (seats[seat] || (seat === 'gunner' ? new THREE.Vector3(0, 0.95, -1.35) : seats.driver)).clone();
       if (veh.mesh) {
         veh.mesh.updateMatrixWorld();
         soldier.pos.copy(localSeat.applyMatrix4(veh.mesh.matrixWorld));
