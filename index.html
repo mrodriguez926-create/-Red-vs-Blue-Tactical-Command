@@ -4391,9 +4391,12 @@ const buildBucketSeat = () => {
     }
     function syncSeatedSoldierPose(soldier, veh, seat) {
       if (!soldier || !veh) return;
-      if (soldier === player && !player.rig && typeof createSoldierRig === 'function') {
-        player.rig = createSoldierRig(TEAM_BLUE);
-      }
+if (soldier === player && !player.rig && typeof createSoldierRig === 'function') {
+    player.rig = createSoldierRig(TEAM_BLUE);
+  }
+  if (soldier === player && player.rig && !player.rig.root.parent) {
+    scene.add(player.rig.root);
+  }
       if (!soldier.rig) return;
       if (!soldier.alive || soldier.downed) {
 dismountVehicle(soldier);
