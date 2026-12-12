@@ -6105,11 +6105,11 @@ if (typeof viewmodelGroup !== 'undefined') viewmodelGroup.visible = true;
 const isVehicleFirstPerson = isPlayerPassenger || isPlayerGunner || (isPlayerDriver && player.vehCamMode === 'first');
 const targetEye = !player.alive
         ? 0.25
-        : (player.vehicle
-            ? (isPlayerDriver
-                ? (player.vehicle.type === 'tank' ? 3.35 : 2.85)
-                : (player.vehicle.type === 'tank' ? 2.95 : 2.45))
-            : (player.prone ? 0.38 : (player.crouching ? 1.05 : 1.68)));
+: (player.vehicle
+          ? (isPlayerGunner
+            ? (player.vehicle.type === 'tank' ? 3.95 : 3.55)
+            : (player.vehicle.type === 'tank' ? 3.45 : 2.95))
+          : (player.prone ? 0.38 : (player.crouching ? 1.05 : 1.68)));
         player.currentEyeHeight += (targetEye - player.currentEyeHeight) * Math.min(1, 14 * dt);
 
       const targetLean = (keys['KeyE'] ? 1 : 0) - (keys['KeyQ'] ? 1 : 0);
@@ -6408,13 +6408,14 @@ player.deathTilt = !player.alive
           const veh = state.vehicles[v];
           if (veh.team !== bot.team || veh.hp <= veh.maxHp * 0.35) continue;
 
-          const canBeDriver = !veh.driver && teamAiDrivers < 2;
-          const canBePassenger = !veh.passenger && (veh.driver !== null);
-          if (!canBeDriver && !canBePassenger) continue;
+    const canBeDriver = !veh.driver && teamAiDrivers < 2;
+      const canBePassenger = !veh.passenger && (veh.driver !== null);
+      const canBeGunner = !veh.gunner && (veh.driver !== null);
+      if (!canBeDriver && !canBePassenger && !canBeGunner) continue;
 
-          // Prioritize riding shotgun when the player drives a Blue vehicle!
-          const dist = bot.pos.distanceTo(veh.pos);
-          const effectiveDist = (veh.driver === player && canBePassenger) ? dist * 0.55 : dist;
+      // Prioritize riding shotgun or gunning when the player drives a Blue vehicle!
+      const dist = bot.pos.distanceTo(veh.pos);
+      const effectiveDist = (veh.driver === player && (canBePassenger || canBeGunner)) ? dist * 0.55 : dist;
           if (effectiveDist < bestDist) {
             bestDist = effectiveDist;
             bestVeh = veh;
@@ -6718,8 +6719,8 @@ player.deathTilt = !player.alive
           }
           if (bot.targetVehicle) {
             const tv = bot.targetVehicle;
-            if (tv.hp <= tv.maxHp * 0.35 || (tv.driver && tv.passenger)) {
-              bot.targetVehicle = null;
+if (tv.hp <= tv.maxHp * 0.35 || (tv.driver && tv.passenger && tv.gunner)) {
+  bot.targetVehicle = null;
             } else if (bot.pos.distanceTo(tv.pos) <= 4.6) {
               boardVehicle(bot, tv);
               bot.targetVehicle = null;
