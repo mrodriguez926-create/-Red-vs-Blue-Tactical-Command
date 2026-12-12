@@ -4396,11 +4396,11 @@ const buildBucketSeat = () => {
       }
       if (!soldier.rig) return;
       if (!soldier.alive || soldier.downed) {
-        if (soldier !== player) dismountVehicle(soldier);
+dismountVehicle(soldier);
         return;
       }
       const rig = soldier.rig;
-      const isLocalFirstPerson = (soldier === player) && (seat === 'passenger' || seat === 'gunner' || (seat === 'driver' && player.vehCamMode !== 'chase'));
+   const isLocalFirstPerson = (soldier === player) && (seat === 'passenger' || seat === 'gunner' || (seat === 'driver' && player.vehCamMode === 'first'));
       rig.root.visible = !isLocalFirstPerson;
 
       const seats = (veh.mesh && veh.mesh.userData && veh.mesh.userData.seats) || {
@@ -4568,11 +4568,14 @@ const buildBucketSeat = () => {
 
         for (let i = 0; i < state.vehicles.length; i++) {
           const v = state.vehicles[i];
-          if (v.hp <= 0) {
-            if (v.driver && v.driver !== player) dismountVehicle(v.driver);
-            if (v.passenger && v.passenger !== player) dismountVehicle(v.passenger);
-            if (v.gunner && v.gunner !== player) dismountVehicle(v.gunner);
-            v.mesh.visible = false;
+if (v.hp <= 0) {
+          for (const occ of [v.driver, v.passenger, v.gunner]) {
+            if (occ) {
+              if (occ.alive) applyDamage(occ, 9999, null, false, 'VEHICLE EXPLOSION');
+              else dismountVehicle(occ);
+            }
+          }
+  v.mesh.visible = false;
             v.respawnTimer -= dt;
             if (v.respawnTimer <= 0) {
               v.hp = v.maxHp;
@@ -7643,7 +7646,7 @@ player.deathTilt = !player.alive
             veh.turretYaw = player.yaw + Math.PI;
           }
           player.vehicle = veh;
-          player.vehCamMode = 'first';
+          player.vehCamMode = 'chase';
           player.prone = false;
           player.crouching = false;
           sound.playCommand();
@@ -7694,7 +7697,7 @@ player.deathTilt = !player.alive
         player.recoilVelPitch = 0;
         player.recoilVelYaw = 0;
         player.vehicle = null;
-        player.vehCamMode = 'first';
+        player.vehCamMode = 'chase';
         sound.updateEngine(false);
         player.carryingAlly = null;
         player.inventory = ['ar', 'smg'];
