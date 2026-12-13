@@ -4371,26 +4371,44 @@ const isTank = Boolean(veh.mesh && veh.mesh.userData && veh.mesh.userData.turret
         soldier.vehicle = null;
         soldier.vehicleSeat = null;
 const shotOff = soldier.hp <= 0 || soldier.downed || !soldier.alive;
-  if (shotOff) {
-    // Keep seat height so killed corpses and downed riders launch off the vehicle
-    soldier.pos.y += 0.35;
-    const outX = Math.cos(veh.yaw) * sideSign - Math.sin(veh.yaw) * 0.35;
-    const outZ = -Math.sin(veh.yaw) * sideSign - Math.cos(veh.yaw) * 0.35;
-    const outLen = Math.hypot(outX, outZ) || 1;
-    const ejectSpeed = 3.8 + Math.random() * 1.4;
-    soldier.vehFallState = {
-      vel: new THREE.Vector3((outX / outLen) * ejectSpeed, 3.1 + Math.random() * 0.9, (outZ / outLen) * ejectSpeed),
-      spinPitch: (Math.random() < 0.5 ? 1 : -1) * (5.5 + Math.random() * 2.5),
-      spinRoll: sideSign * (6.0 + Math.random() * 2.5),
-      pitch: 0,
-      roll: 0
-    };
-    if (soldier.rig) {
-      soldier.rig.root.visible = (soldier !== player);
-      soldier.rig.root.position.copy(soldier.pos);
-    }
-    return;
-  }
+      if (shotOff) {
+        const outX = Math.cos(veh.yaw) * sideSign - Math.sin(veh.yaw) * 0.45;
+        const outZ = -Math.sin(veh.yaw) * sideSign - Math.cos(veh.yaw) * 0.45;
+        const outLen = Math.hypot(outX, outZ) || 1;
+        const ejectSpeed = 2.4 + Math.random() * 0.9;
+
+        // Inherit vehicle horizontal momentum if moving
+        const vehVx = veh.vel ? veh.vel.x : Math.sin(veh.yaw) * (veh.speed || 0);
+        const vehVz = veh.vel ? veh.vel.z : Math.cos(veh.yaw) * (veh.speed || 0);
+
+        soldier.vehFallState = {
+          vel: new THREE.Vector3(
+            vehVx * 0.65 + (outX / outLen) * ejectSpeed,
+            1.15 + Math.random() * 0.55,
+            vehVz * 0.65 + (outZ / outLen) * ejectSpeed
+          ),
+          targetPitch: -1.15 - Math.random() * 0.25,
+          targetRoll: sideSign * (0.45 + Math.random() * 0.35),
+          spinPitch: -3.2 - Math.random() * 1.1,
+          spinRoll: sideSign * (1.8 + Math.random() * 0.9),
+          pitch: 0,
+          roll: 0,
+          landed: false
+        };
+
+        if (soldier.rig) {
+          soldier.rig.root.visible = (soldier !== player);
+          soldier.rig.root.position.copy(soldier.pos);
+          // Release the 90-degree seated leg bend into a loose ragdoll limp
+          soldier.rig.leftLeg.hipPivot.rotation.x = 0.25;
+          soldier.rig.rightLeg.hipPivot.rotation.x = -0.15;
+          soldier.rig.leftLeg.kneePivot.rotation.x = 0.35;
+          soldier.rig.rightLeg.kneePivot.rotation.x = 0.25;
+          soldier.rig.leftArm.shoulderPivot.rotation.z = 0.65;
+          soldier.rig.rightArm.shoulderPivot.rotation.z = -0.65;
+        }
+        return;
+      }
 
   const exitOffset = new THREE.Vector3(
     Math.cos(veh.yaw) * 3.2 * sideSign,
@@ -6607,25 +6625,47 @@ if (!bot.carriedBy) {
           bot.bleedoutTimer -= dt;
           if (bot.vehFallState) {
             const fs = bot.vehFallState;
-            fs.vel.y -= 16.5 * dt;
-            bot.pos.addScaledVector(fs.vel, dt);
-            fs.pitch += fs.spinPitch * dt;
-            fs.roll += fs.spinRoll * dt;
-
             const groundY = (typeof getTerrainHeight === 'function') ? getTerrainHeight(bot.pos.x, bot.pos.z) : 0;
-            if (bot.pos.y <= groundY) {
-              bot.pos.y = groundY;
-              const landedPos = pushPointOutOfObstacles(bot.pos.clone(), 0.55);
-              bot.pos.x = landedPos.x;
-              bot.pos.z = landedPos.z;
-              bot.vehFallState = null;
-              bot.rig.pelvisGroup.position.y = 0.24;
-              bot.rig.pelvisGroup.rotation.set(-1.35, 0, 0);
-              bot.rig.spinePivot.rotation.set(0, 0, 0);
+
+            if (!fs.landed) {
+              fs.vel.y -= 15.5 * dt;
+              bot.pos.addScaledVector(fs.vel, dt);
+              fs.pitch = Math.max(fs.targetPitch, fs.pitch + fs.spinPitch * dt);
+              fs.roll = THREE.MathUtils.clamp(fs.roll + fs.spinRoll * dt, -1.4, 1.4);
+
+              if (bot.pos.y <= groundY) {
+                bot.pos.y = groundY;
+                const landedPos = pushPointOutOfObstacles(bot.pos.clone(), 0.55);
+                bot.pos.x = landedPos.x;
+                bot.pos.z = landedPos.z;
+                fs.landed = true;
+              }
+            }
+
+            if (fs.landed) {
+              // Smoothly settle from impact angle into the standard downed pose
+              const settleT = Math.min(1, dt * 14);
+              bot.rig.pelvisGroup.position.y = THREE.MathUtils.lerp(bot.rig.pelvisGroup.position.y, 0.24, settleT);
+              bot.rig.pelvisGroup.rotation.x = THREE.MathUtils.lerp(bot.rig.pelvisGroup.rotation.x, -1.35, settleT);
+              bot.rig.pelvisGroup.rotation.z = THREE.MathUtils.lerp(bot.rig.pelvisGroup.rotation.z, 0, settleT);
+              bot.rig.spinePivot.rotation.x = THREE.MathUtils.lerp(bot.rig.spinePivot.rotation.x, 0, settleT);
+              bot.rig.leftLeg.hipPivot.rotation.x = THREE.MathUtils.lerp(bot.rig.leftLeg.hipPivot.rotation.x, 0, settleT);
+              bot.rig.rightLeg.hipPivot.rotation.x = THREE.MathUtils.lerp(bot.rig.rightLeg.hipPivot.rotation.x, 0, settleT);
+              bot.rig.leftLeg.kneePivot.rotation.x = THREE.MathUtils.lerp(bot.rig.leftLeg.kneePivot.rotation.x, 0, settleT);
+              bot.rig.rightLeg.kneePivot.rotation.x = THREE.MathUtils.lerp(bot.rig.rightLeg.kneePivot.rotation.x, 0, settleT);
+
+              if (Math.abs(bot.rig.pelvisGroup.rotation.x - (-1.35)) < 0.03) {
+                bot.rig.pelvisGroup.position.y = 0.24;
+                bot.rig.pelvisGroup.rotation.set(-1.35, 0, 0);
+                bot.rig.spinePivot.rotation.set(0, 0, 0);
+                bot.rig.leftArm.shoulderPivot.rotation.z = 0;
+                bot.rig.rightArm.shoulderPivot.rotation.z = 0;
+                bot.vehFallState = null;
+              }
             } else {
-              bot.rig.pelvisGroup.position.y = 0.72;
+              bot.rig.pelvisGroup.position.y = 0.58;
               bot.rig.pelvisGroup.rotation.set(fs.pitch, 0, fs.roll);
-              bot.rig.spinePivot.rotation.set(0.35, 0, 0);
+              bot.rig.spinePivot.rotation.set(0.28, 0, 0);
             }
             bot.rig.root.position.copy(bot.pos);
           } else {
