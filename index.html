@@ -4402,7 +4402,6 @@ const shotOff = soldier.hp <= 0 || soldier.downed || !soldier.alive;
   if (soldier.rig) {
     soldier.rig.root.visible = (soldier === player) ? false : soldier.alive;
     soldier.rig.root.position.copy(soldier.pos);
-  }
         soldier.rig.pelvisGroup.position.y = 0.92;
         soldier.rig.pelvisGroup.rotation.set(0, 0, 0);
         soldier.rig.leftLeg.hipPivot.rotation.x = 0;
