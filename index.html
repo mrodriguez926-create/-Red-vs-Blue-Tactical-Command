@@ -4370,17 +4370,39 @@ const isTank = Boolean(veh.mesh && veh.mesh.userData && veh.mesh.userData.turret
            if (veh.gunner === soldier) veh.gunner = null;
         soldier.vehicle = null;
         soldier.vehicleSeat = null;
+const shotOff = soldier.hp <= 0 || soldier.downed || !soldier.alive;
+  if (shotOff) {
+    // Keep seat height so killed corpses and downed riders launch off the vehicle
+    soldier.pos.y += 0.35;
+    const outX = Math.cos(veh.yaw) * sideSign - Math.sin(veh.yaw) * 0.35;
+    const outZ = -Math.sin(veh.yaw) * sideSign - Math.cos(veh.yaw) * 0.35;
+    const outLen = Math.hypot(outX, outZ) || 1;
+    const ejectSpeed = 3.8 + Math.random() * 1.4;
+    soldier.vehFallState = {
+      vel: new THREE.Vector3((outX / outLen) * ejectSpeed, 3.1 + Math.random() * 0.9, (outZ / outLen) * ejectSpeed),
+      spinPitch: (Math.random() < 0.5 ? 1 : -1) * (5.5 + Math.random() * 2.5),
+      spinRoll: sideSign * (6.0 + Math.random() * 2.5),
+      pitch: 0,
+      roll: 0
+    };
+    if (soldier.rig) {
+      soldier.rig.root.visible = (soldier !== player);
+      soldier.rig.root.position.copy(soldier.pos);
+    }
+    return;
+  }
 
-        const exitOffset = new THREE.Vector3(
-          Math.cos(veh.yaw) * 3.2 * sideSign,
-          0.2,
-          -Math.sin(veh.yaw) * 3.2 * sideSign
-        );
-        const exitPos = pushPointOutOfObstacles(veh.pos.clone().add(exitOffset), 0.7);
-      soldier.pos.copy(exitPos);
-      if (soldier.rig) {
-        soldier.rig.root.visible = (soldier === player) ? false : soldier.alive;
-        soldier.rig.root.position.copy(soldier.pos);
+  const exitOffset = new THREE.Vector3(
+    Math.cos(veh.yaw) * 3.2 * sideSign,
+    0.2,
+    -Math.sin(veh.yaw) * 3.2 * sideSign
+  );
+  const exitPos = pushPointOutOfObstacles(veh.pos.clone().add(exitOffset), 0.7);
+  soldier.pos.copy(exitPos);
+  if (soldier.rig) {
+    soldier.rig.root.visible = (soldier === player) ? false : soldier.alive;
+    soldier.rig.root.position.copy(soldier.pos);
+  }
         soldier.rig.pelvisGroup.position.y = 0.92;
         soldier.rig.pelvisGroup.rotation.set(0, 0, 0);
         soldier.rig.leftLeg.hipPivot.rotation.x = 0;
@@ -5810,23 +5832,32 @@ if (player.vehicle === veh) {
             const sol = candidates[c];
             if (!sol.alive || sol === b.owner) continue;
             if (sol.team === b.team && !state.friendlyFire) continue;
-            if (sol.vehicle) continue;
+if (sol.vehicle) {
+          const inTank = Boolean(
+            sol.vehicle.mesh &&
+            sol.vehicle.mesh.userData &&
+            sol.vehicle.mesh.userData.turretPivot
+          );
+          // Tank drivers are sealed inside armor; tank top-hatch passengers and all buggy riders are exposed
+          if (inTank && sol.vehicleSeat !== 'passenger') continue;
+        }
 
-            const hTop = sol.prone ? 0.55 : (sol.crouching ? 1.18 : 1.78);
-            const center = new THREE.Vector3(sol.pos.x, sol.pos.y + hTop * 0.5, sol.pos.z);
-            let tProj = 0;
-            if (segLenSq > 1e-6) {
-              tProj = THREE.MathUtils.clamp(center.clone().sub(prevPos).dot(segVec) / segLenSq, 0, 1);
-            }
-            if (tProj >= bestTargetT) continue;
+        const hTop = sol.vehicle ? 1.28 : (sol.prone ? 0.55 : (sol.crouching ? 1.18 : 1.78));
+        const hitRad = sol.vehicle ? 0.48 : 0.44;
+        const center = new THREE.Vector3(sol.pos.x, sol.pos.y + hTop * 0.5, sol.pos.z);
+        let tProj = 0;
+        if (segLenSq > 1e-6) {
+          tProj = THREE.MathUtils.clamp(center.clone().sub(prevPos).dot(segVec) / segLenSq, 0, 1);
+        }
+        if (tProj >= bestTargetT) continue;
 
-            const closestPt = prevPos.clone().addScaledVector(segVec, tProj);
-            const horizDist = Math.hypot(closestPt.x - sol.pos.x, closestPt.z - sol.pos.z);
-            if (horizDist <= 0.44 && closestPt.y >= sol.pos.y - 0.1 && closestPt.y <= sol.pos.y + hTop + 0.15) {
-              bestTargetT = tProj;
-              hitTarget = sol;
-              isHeadshot = closestPt.y >= sol.pos.y + hTop - 0.34;
-            }
+        const closestPt = prevPos.clone().addScaledVector(segVec, tProj);
+        const horizDist = Math.hypot(closestPt.x - sol.pos.x, closestPt.z - sol.pos.z);
+        if (horizDist <= hitRad && closestPt.y >= sol.pos.y - 0.1 && closestPt.y <= sol.pos.y + hTop + 0.15) {
+          bestTargetT = tProj;
+          hitTarget = sol;
+          isHeadshot = closestPt.y >= sol.pos.y + hTop - 0.34;
+        }
           }
 
           if (hitTarget) {
@@ -6573,25 +6604,52 @@ const isTank = Boolean(veh.mesh && veh.mesh.userData && veh.mesh.userData.turret
               bot.carryingAlly = null;
             }
             bot.rescueTarget = null;
-            if (!bot.carriedBy) {
-              bot.bleedoutTimer -= dt;
+if (!bot.carriedBy) {
+          bot.bleedoutTimer -= dt;
+          if (bot.vehFallState) {
+            const fs = bot.vehFallState;
+            fs.vel.y -= 16.5 * dt;
+            bot.pos.addScaledVector(fs.vel, dt);
+            fs.pitch += fs.spinPitch * dt;
+            fs.roll += fs.spinRoll * dt;
+
+            const groundY = (typeof getTerrainHeight === 'function') ? getTerrainHeight(bot.pos.x, bot.pos.z) : 0;
+            if (bot.pos.y <= groundY) {
+              bot.pos.y = groundY;
+              const landedPos = pushPointOutOfObstacles(bot.pos.clone(), 0.55);
+              bot.pos.x = landedPos.x;
+              bot.pos.z = landedPos.z;
+              bot.vehFallState = null;
               bot.rig.pelvisGroup.position.y = 0.24;
               bot.rig.pelvisGroup.rotation.set(-1.35, 0, 0);
               bot.rig.spinePivot.rotation.set(0, 0, 0);
-              bot.rig.leftArm.shoulderPivot.rotation.set(-2.4 + Math.sin(state.matchTime * 6) * 0.35, 0, 0);
-              if (bot.bleedoutTimer <= 0) {
-                bot.downed = false;
-                bot.alive = false;
-                bot.respawnTimer = 6.5;
-                bot.rig.root.visible = false;
-                if (!state.unlimitedRounds) {
-                  if (bot.team === TEAM_BLUE) state.blueTickets = Math.max(0, state.blueTickets - 1);
-                  else state.redTickets = Math.max(0, state.redTickets - 1);
-                }
-                spawnPersistentCorpse(bot.pos, bot.yaw, bot.team, bot.isAlphaSquad, null, true, false, false, bot.weaponKey);
-                addKillFeed(`${bot.name} BLED OUT`, false);
-              }
+            } else {
+              bot.rig.pelvisGroup.position.y = 0.72;
+              bot.rig.pelvisGroup.rotation.set(fs.pitch, 0, fs.roll);
+              bot.rig.spinePivot.rotation.set(0.35, 0, 0);
             }
+            bot.rig.root.position.copy(bot.pos);
+          } else {
+            bot.rig.pelvisGroup.position.y = 0.24;
+            bot.rig.pelvisGroup.rotation.set(-1.35, 0, 0);
+            bot.rig.spinePivot.rotation.set(0, 0, 0);
+          }
+          bot.rig.leftArm.shoulderPivot.rotation.set(-2.4 + Math.sin(state.matchTime * 6) * 0.35, 0, 0);
+          if (bot.bleedoutTimer <= 0) {
+            const bleedImpulse = bot.vehFallState ? bot.vehFallState.vel.clone().multiplyScalar(0.6) : null;
+            bot.vehFallState = null;
+            bot.downed = false;
+            bot.alive = false;
+            bot.respawnTimer = 6.5;
+            bot.rig.root.visible = false;
+            if (!state.unlimitedRounds) {
+              if (bot.team === TEAM_BLUE) state.blueTickets = Math.max(0, state.blueTickets - 1);
+              else state.redTickets = Math.max(0, state.redTickets - 1);
+            }
+            spawnPersistentCorpse(bot.pos, bot.yaw, bot.team, bot.isAlphaSquad, bleedImpulse, true, false, false, bot.weaponKey);
+            addKillFeed(`${bot.name} BLED OUT`, false);
+          }
+        }
             continue;
           }
 
